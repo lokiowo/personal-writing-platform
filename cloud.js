@@ -17,6 +17,7 @@
     var opts = options || {};
     opts.credentials = 'include'; // 跨域访问隧道后端时也要带上会话 Cookie
     var headers = opts.headers || {};
+    headers['ngrok-skip-browser-warning'] = '1'; // 跳过 ngrok 免费版浏览器提示页
     if (opts.body) {
       headers['Content-Type'] = 'application/json';
       opts.body = JSON.stringify(opts.body);
@@ -38,7 +39,12 @@
     if (offline) {
       return Promise.resolve({ ok: false, status: 0, data: null, offline: true });
     }
-    return fetch(API + path, { method: 'POST', body: formData, credentials: 'include' })
+    return fetch(API + path, {
+      method: 'POST',
+      body: formData,
+      credentials: 'include',
+      headers: { 'ngrok-skip-browser-warning': '1' }
+    })
       .then(function (res) {
         return res.json().catch(function () { return null; }).then(function (data) {
           return { ok: res.ok, status: res.status, data: data };
@@ -67,7 +73,10 @@
       .filter(function (k) { return params[k] !== '' && params[k] !== undefined && params[k] !== null; })
       .map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]); })
       .join('&');
-    return fetch(url + (qs ? '?' + qs : ''), { credentials: 'include' })
+    return fetch(url + (qs ? '?' + qs : ''), {
+      credentials: 'include',
+      headers: { 'ngrok-skip-browser-warning': '1' }
+    })
       .then(function (res) {
         if (!res.ok) {
           return res.json().catch(function () { return null; }).then(function (data) {
