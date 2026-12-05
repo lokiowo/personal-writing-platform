@@ -1,11 +1,11 @@
-<!DOCTYPE html>
+﻿﻿<!DOCTYPE html>
 <html lang="zh-CN">
 
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>个人写作编辑器</title>
-  <link rel="stylesheet" href="style.css?v=20261014b">
+  <link rel="stylesheet" href="style.css?v=20261018o">
 </head>
 
 <body>
@@ -20,10 +20,12 @@
         <ul class="nav-links" id="navLinks">
           <li><a href="#" data-view="home" class="active">首页</a></li>
           <li><a href="#" data-view="editor">码字</a></li>
+          <li><a href="#" data-view="collections">合集</a></li>
           <li><a href="#" data-view="story">工坊</a></li>
           <li><a href="#" data-view="checkin">签到</a></li>
           <li><a href="#" data-view="stats">统计</a></li>
         </ul>
+        <div class="nav-auth" id="navAuth"></div>
       </div>
     </nav>
 
@@ -32,8 +34,9 @@
       <!-- Hero -->
       <section class="hero">
         <p class="hero-date" id="heroDate"></p>
-        <h1 class="hero-title">我们所能拥有的最美好的经验是奥秘的经验。它是坚守在真正艺术和真正科学发源地上的基本感情。</h1>
-        <p class="hero-sub">写作内容与文件均存放在本地浏览器内存，如需要跨平台写作，请善用导出功能。</p>
+        <h1 class="hero-title" id="heroTitle"></h1>
+        <p class="hero-sub" id="heroSub"></p>
+        <span class="hero-refresh" id="heroRefresh" role="button" title="换一句" aria-label="换一句">↻</span>
       </section>
 
       <!-- 概览卡片 -->
@@ -92,6 +95,7 @@
           </div>
           <div class="sidebar-search">
             <input type="text" id="articleSearch" placeholder="搜索文章标题...">
+            <select id="articleCollectionFilter" class="tool-select" title="按合集筛选"></select>
           </div>
           <ul class="article-list" id="articleList"></ul>
           <p class="sidebar-hint" id="sidebarHint">还没有文章，点击「新建」以开始</p>
@@ -106,35 +110,42 @@
           <div class="editor-workspace hidden" id="editorWorkspace">
             <!-- 工具栏 -->
             <div class="editor-toolbar">
-              <div class="toolbar-left">
-                <input type="text" class="editor-title-input" id="editorTitle" placeholder="文章标题...">
+              <input type="text" class="editor-title-input" id="editorTitle" placeholder="文章标题...">
+              <div class="editor-toolbar-row">
                 <div class="editor-meta">
                   <span id="editorWordCount">0 字</span>
-                  <span class="meta-sep">|</span>
+                  <span class="meta-sep">·</span>
                   <span id="editorSaveStatus">已保存</span>
-                  <span class="meta-sep">|</span>
+                  <span class="meta-sep">·</span>
                   <span id="editorLastModified"></span>
                 </div>
-              </div>
-              <div class="toolbar-right">
-                <!-- 字体样式 -->
-                <select id="fontFamily" class="tool-select" title="字体">
-                  <option value="serif">衬线</option>
-                  <option value="sans-serif">无衬线</option>
-                  <option value="monospace">等宽</option>
-                </select>
-                <select id="fontSize" class="tool-select" title="字号">
-                  <option value="14px">小</option>
-                  <option value="16px" selected>中</option>
-                  <option value="18px">大</option>
-                  <option value="20px">特大</option>
-                </select>
-                <button class="tool-btn" id="btnBold" title="粗体">B</button>
-                <button class="tool-btn" id="btnItalic" title="斜体"><i>I</i></button>
-                <button class="tool-btn" id="btnUnderline" title="下划线"><u>U</u></button>
-                <button class="btn btn-sm btn-outline" id="btnExportTxt">导出 TXT</button>
-                <button class="btn btn-sm btn-outline" id="btnRenameArticle">重命名</button>
-                <button class="btn btn-sm btn-danger" id="btnDeleteArticle">删除</button>
+                <div class="toolbar-right">
+                  <select id="editorCollection" class="tool-select" title="所属合集"></select>
+                  <!-- 字体样式 -->
+                  <select id="fontFamily" class="tool-select" title="字体">
+                    <option value="serif">衬线</option>
+                    <option value="sans-serif">无衬线</option>
+                    <option value="monospace">等宽</option>
+                  </select>
+                  <select id="fontSize" class="tool-select" title="字号">
+                    <option value="14px">小</option>
+                    <option value="16px" selected>中</option>
+                    <option value="18px">大</option>
+                    <option value="20px">特大</option>
+                  </select>
+                  <button class="tool-btn" id="btnBold" title="粗体">B</button>
+                  <button class="tool-btn" id="btnItalic" title="斜体"><i>I</i></button>
+                  <button class="tool-btn" id="btnUnderline" title="下划线"><u>U</u></button>
+                  <span class="toolbar-divider"></span>
+                  <button class="btn btn-sm btn-outline" id="btnVersionHistory">历史版本</button>
+                  <button class="btn btn-sm btn-outline" id="btnContentLink">关联</button>
+                  <button class="tool-btn" id="btnAnnotToggle" title="批注（选中文字后 Ctrl+Alt+M）" aria-label="批注">✎<span
+                      class="annot-badge hidden" id="annotBadge"></span></button>
+                  <button class="tool-btn" id="btnFocusMode" title="专注模式（Esc 退出）" aria-label="专注模式">⛶</button>
+                  <button class="btn btn-sm btn-outline" id="btnExport">导出</button>
+                  <button class="btn btn-sm btn-outline" id="btnRenameArticle">重命名</button>
+                  <button class="btn btn-sm btn-danger" id="btnDeleteArticle">删除</button>
+                </div>
               </div>
             </div>
 
@@ -145,10 +156,103 @@
               <button class="btn btn-sm btn-outline" id="btnAddChapter">+ 新章节</button>
             </div>
 
-            <!-- 正文编辑区 -->
-            <div class="editor-textarea" id="editorContent" contenteditable="true" data-placeholder="开始写作..."></div>
+            <!-- 正文编辑区 + 批注栏 -->
+            <div class="editor-body">
+              <div class="editor-content-wrap" id="editorContentWrap">
+                <div class="editor-textarea" id="editorContent" contenteditable="true" data-placeholder="开始写作..."></div>
+                <div class="annot-layer" id="annotLayer" aria-hidden="true"></div>
+              </div>
+              <aside class="annot-panel hidden" id="annotPanel">
+                <div class="annot-head">
+                  <span class="annot-title">批注</span>
+                  <span class="annot-count" id="annotCount"></span>
+                  <span class="annot-head-actions">
+                    <button class="annot-icon-btn" id="btnAnnotExport" title="导出正文+批注（Markdown）">导出</button>
+                    <button class="annot-icon-btn" id="btnAnnotClose" title="收起批注栏">×</button>
+                  </span>
+                </div>
+                <div class="annot-filters" id="annotFilters">
+                  <button class="annot-chip active" data-filter="all">全部</button>
+                  <button class="annot-chip" data-filter="open">待修改</button>
+                  <button class="annot-chip" data-filter="resolved">已解决</button>
+                  <button class="annot-chip" data-filter="lost">锚点失效</button>
+                </div>
+                <div class="annot-list" id="annotList"></div>
+                <p class="annot-empty" id="annotEmpty">选中正文文字后点击 ✎ 或按 Ctrl+Alt+M 添加批注。</p>
+              </aside>
+            </div>
           </div>
         </div>
+      </div>
+    </main>
+
+    <!-- ==================== 合集 ==================== -->
+    <main id="view-collections" class="view">
+      <div class="collections-page">
+        <!-- 合集列表 -->
+        <section id="collectionListPanel">
+          <div class="collections-head">
+            <h2 class="page-title">合集</h2>
+            <div class="collections-tools">
+              <input type="text" id="collectionSearch" placeholder="搜索合集...">
+              <select id="collectionSort" class="tool-select">
+                <option value="updatedAt">按更新时间</option>
+                <option value="createdAt">按创建时间</option>
+                <option value="name">按名称</option>
+              </select>
+              <button class="btn btn-sm btn-primary" id="btnNewCollection">+ 新建合集</button>
+            </div>
+          </div>
+          <p class="empty-hint hidden" id="collectionsHint">登录后即可使用合集功能。</p>
+          <div class="collection-cards" id="collectionCards"></div>
+          <p class="empty-hint hidden" id="collectionsEmpty">还没有合集。</p>
+
+          <!-- 未归类文章 -->
+          <section class="uncat-section">
+            <div class="uncat-head">
+              <h3>未归类文章<span class="uncat-count" id="uncatCount"></span></h3>
+              <div class="uncat-tools">
+                <input type="text" id="uncatSearch" placeholder="搜索未归类文章...">
+                <select id="uncatTarget" class="tool-select"></select>
+                <button class="btn btn-sm btn-outline" id="btnUncatAssign" disabled>归类所选</button>
+              </div>
+            </div>
+            <ul class="cd-list" id="uncatList"></ul>
+            <p class="empty-hint hidden" id="uncatEmpty">已归类所有文章。</p>
+          </section>
+        </section>
+
+        <!-- 合集详情 -->
+        <section id="collectionDetailPanel" class="hidden">
+          <div class="cd-head">
+            <button class="cd-back" id="btnCollectionBack" title="返回合集列表" aria-label="返回">←</button>
+            <div class="cd-cover hidden" id="cdCover"></div>
+            <div class="cd-head-main">
+              <h2 class="cd-name" id="cdName"></h2>
+              <p class="cd-meta" id="cdMeta"></p>
+              <p class="cd-desc" id="cdDesc"></p>
+            </div>
+            <div class="cd-head-actions">
+              <button class="btn btn-sm btn-outline" id="btnCdEdit">编辑</button>
+              <button class="btn btn-sm btn-outline" id="btnCdExport">导出合集</button>
+              <button class="btn btn-sm btn-danger" id="btnCdDelete">删除</button>
+            </div>
+          </div>
+          <div class="cd-toolbar">
+            <input type="text" id="cdSearch" placeholder="搜索合集内文章...">
+            <select id="cdSort" class="tool-select">
+              <option value="sort">按合集顺序</option>
+              <option value="updatedAt">按修改时间</option>
+              <option value="createdAt">按创建时间</option>
+              <option value="title">按标题</option>
+            </select>
+            <button class="btn btn-sm btn-outline" id="btnCdAdd">+ 添加文章</button>
+            <button class="btn btn-sm btn-outline" id="btnCdRemove" disabled>移出合集</button>
+          </div>
+          <p class="cd-order-hint hidden" id="cdOrderHint">正在按「合集顺序」显示，可用上移 / 下移调整顺序。</p>
+          <ul class="cd-list" id="cdList"></ul>
+          <p class="empty-hint hidden" id="cdEmpty">这个合集空空如也。点击「添加文章」以添加。</p>
+        </section>
       </div>
     </main>
 
@@ -165,11 +269,15 @@
         <section class="checkin-stats">
           <div class="stat-card">
             <span class="stat-num" id="checkinStreak">0</span>
-            <span class="stat-label">连续签到</span>
+            <span class="stat-label" title="中断一天会从 1 重新计算">连续签到</span>
           </div>
           <div class="stat-card">
             <span class="stat-num" id="checkinMonthCount">0</span>
             <span class="stat-label">本月签到</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-num" id="checkinTotal">0</span>
+            <span class="stat-label">累计签到</span>
           </div>
           <div class="stat-card">
             <span class="stat-num" id="checkinPoints">0</span>
@@ -238,6 +346,10 @@
             <span class="stat-num" id="statArticles">0</span>
             <span class="stat-label">文章数</span>
           </div>
+          <div class="stat-card">
+            <span class="stat-num" id="statWritingDays">0</span>
+            <span class="stat-label">写作天数</span>
+          </div>
         </section>
 
         <!-- 趋势图 -->
@@ -257,17 +369,30 @@
               <option value="createdAt">按创建时间</option>
               <option value="title">按标题</option>
             </select>
+            <button class="btn btn-sm btn-outline" id="btnImportWord">导入 Word</button>
+            <button class="btn btn-sm btn-outline" id="btnImportPdf">导入 PDF</button>
+            <button class="btn btn-sm btn-outline" id="btnImportTxt">导入 TXT</button>
             <button class="btn btn-sm btn-outline" id="btnExportAll">导出全部备份</button>
             <button class="btn btn-sm btn-outline" id="btnImportBackup">导入备份</button>
+            <button class="btn btn-sm btn-primary" id="btnImportCloud">导入到云端</button>
+            <span class="works-toolbar-sep"></span>
+            <select id="worksBatchTarget" class="tool-select" title="批量归类到合集"></select>
+            <button class="btn btn-sm btn-outline" id="btnWorksAssign" disabled>归类所选</button>
             <input type="file" id="importFile" accept=".json" class="hidden">
+            <input type="file" id="importCloudFile" accept=".json" class="hidden">
+            <input type="file" id="wordImportFile" accept=".docx" class="hidden">
+            <input type="file" id="pdfImportFile" accept=".pdf" class="hidden">
+            <input type="file" id="txtImportFile" accept=".txt" class="hidden">
           </div>
           <div class="works-table-wrap">
             <table class="works-table">
               <thead>
                 <tr>
+                  <th class="works-check"><input type="checkbox" id="worksSelectAll" title="全选"></th>
                   <th>标题</th>
                   <th>字数</th>
                   <th>章节</th>
+                  <th>合集</th>
                   <th>创建时间</th>
                   <th>修改时间</th>
                   <th>操作</th>
@@ -290,6 +415,8 @@
             <option value="">请选择或创建作品...</option>
           </select>
           <button class="btn btn-sm btn-outline" id="swBtnNewProject">+ 新作品</button>
+          <button class="btn btn-sm btn-outline" id="swBtnArrangeProjects" aria-expanded="false"
+            aria-controls="swProjectOrderPanel">调整顺序</button>
           <button class="btn btn-sm btn-outline" id="swBtnEditProject" style="display:none">编辑</button>
           <button class="btn btn-sm btn-outline" id="swBtnDelProject" style="display:none">删除</button>
         </div>
@@ -298,6 +425,10 @@
           <button class="btn btn-sm btn-outline" id="swBtnExportStory">导出此作品</button>
         </div>
       </div>
+      <section class="sw-project-order hidden" id="swProjectOrderPanel" aria-label="作品排序">
+        <p>拖动作品调整顺序，也可以使用上移、下移按钮。</p>
+        <ol id="swProjectOrderList"></ol>
+      </section>
 
       <!-- 主区域：子标签栏 + 内容 -->
       <div class="sw-main" id="swMain" style="display:none">
@@ -653,8 +784,307 @@
     </div>
   </div>
 
-  <script src="script.js?v=20261014b"></script>
-  <script src="storyworkshop.js?v=20261014b"></script>
+  <!-- 登录 / 注册弹窗 -->
+  <div class="modal-overlay hidden" id="authModal">
+    <div class="modal-box auth-modal">
+      <h3 class="auth-title" id="authTitle">登录</h3>
+      <div class="auth-form">
+        <input type="text" id="authUsername" placeholder="用户名">
+        <input type="email" id="authEmail" placeholder="邮箱（注册可选）">
+        <input type="password" id="authPassword" placeholder="密码（至少 6 位）">
+        <p class="auth-error" id="authError"></p>
+        <div class="auth-actions">
+          <button class="btn btn-primary" id="btnAuthSubmit">登录</button>
+          <button class="btn btn-outline" id="btnAuthSwitch">没有账号？去注册</button>
+          <button class="btn btn-outline" id="btnAuthClose">取消</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 正文关联弹窗 -->
+  <div class="modal-overlay hidden" id="linkModal">
+    <div class="modal-box link-modal">
+      <div class="version-head">
+        <h3>正文关联（大纲 / 情节）</h3>
+        <button class="modal-x" id="btnLinkClose" aria-label="关闭">×</button>
+      </div>
+      <p class="link-current" id="linkCurrentInfo"></p>
+      <div class="link-list" id="linkList"></div>
+      <div class="link-add">
+        <select id="linkProject"></select>
+        <select id="linkTarget"></select>
+        <button class="btn btn-sm btn-primary" id="btnLinkAdd">添加关联</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 历史版本弹窗 -->
+  <div class="modal-overlay hidden" id="versionModal">
+    <div class="modal-box version-modal">
+      <div class="version-head">
+        <h3>历史版本</h3>
+        <button class="btn btn-sm btn-outline" id="btnVersionSaveSnapshot">保存当前快照</button>
+        <button class="modal-x" id="btnVersionClose" aria-label="关闭">×</button>
+      </div>
+      <div class="version-body">
+        <div class="version-list" id="versionList"></div>
+        <div class="version-preview">
+          <div class="version-preview-bar">
+            <span id="versionPreviewTitle">选择一个版本查看</span>
+            <label class="version-diff-toggle"><input type="checkbox" id="versionDiffToggle"> 与当前对比</label>
+          </div>
+          <div class="version-preview-content" id="versionPreviewContent"></div>
+          <div class="version-actions">
+            <button class="btn btn-outline" id="btnVersionDelete">删除此版本</button>
+            <button class="btn btn-primary" id="btnVersionRestore">恢复此版本</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 批注编辑弹窗 -->
+  <div class="modal-overlay hidden" id="annotModal">
+    <div class="modal-box annot-modal">
+      <div class="version-head">
+        <h3 id="annotModalTitle">添加批注</h3>
+        <button class="modal-x" id="btnAnnotModalX" aria-label="关闭">×</button>
+      </div>
+      <p class="annot-quote" id="annotQuote"></p>
+      <label class="annot-field-label">类别</label>
+      <select id="annotCategory" class="tool-select">
+        <option value="todo">待改</option>
+        <option value="idea">灵感</option>
+        <option value="logic">逻辑</option>
+        <option value="plot">情节</option>
+        <option value="wording">用词</option>
+        <option value="other">其他</option>
+      </select>
+      <label class="annot-field-label">批注内容</label>
+      <textarea id="annotContent" rows="3" placeholder="写点什么…"></textarea>
+      <div class="annot-modal-actions">
+        <button class="btn btn-outline" id="btnAnnotCancel">取消</button>
+        <button class="btn btn-primary" id="btnAnnotSave">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 文档导入弹窗（Word / PDF / TXT：选文件 → 预览 → 确认，预览阶段不写库） -->
+  <div class="modal-overlay hidden" id="wordImportModal">
+    <div class="modal-box doc-modal">
+      <div class="version-head">
+        <h3 id="wordImportTitleLabel">导入 Word 文档</h3>
+        <button class="modal-x" id="btnWordImportClose" aria-label="关闭">×</button>
+      </div>
+      <div class="doc-modal-body">
+        <p class="doc-modal-hint" id="wordImportHint">正在解析文档…</p>
+        <div class="hidden" id="wordImportForm">
+          <input type="text" class="doc-title-input" id="wordImportTitle" placeholder="文章标题">
+          <p class="doc-meta" id="wordImportMeta"></p>
+          <pre class="doc-preview" id="wordImportPreview"></pre>
+          <div class="doc-field">
+            <span class="doc-field-label">导入到</span>
+            <select id="wordImportTarget" class="tool-select"></select>
+          </div>
+          <div class="doc-field hidden" id="wordImportSplitRow">
+            <span class="doc-field-label">拆分</span>
+            <label class="doc-check"><input type="checkbox" id="wordImportSplit"> 按标题拆分为章节</label>
+            <select id="wordImportSplitLevel" class="tool-select hidden">
+              <option value="1">一级标题</option>
+              <option value="2">二级标题</option>
+              <option value="3">三级标题</option>
+            </select>
+          </div>
+          <p class="doc-notes" id="wordImportNotes"></p>
+        </div>
+      </div>
+      <div class="doc-modal-actions">
+        <button class="btn btn-outline" id="btnWordImportCancel">取消</button>
+        <button class="btn btn-primary" id="btnWordImportConfirm" disabled>确认导入</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 导出弹窗（Word / PDF / EPUB / 纯文本） -->
+  <div class="modal-overlay hidden" id="exportModal">
+    <div class="modal-box doc-modal">
+      <div class="version-head">
+        <h3>导出</h3>
+        <button class="modal-x" id="btnExportClose" aria-label="关闭">×</button>
+      </div>
+      <div class="doc-modal-body">
+        <div class="doc-field">
+          <span class="doc-field-label">格式</span>
+          <div class="doc-chips" id="exportFormat">
+            <button class="annot-chip active" data-format="docx">Word</button>
+            <button class="annot-chip" data-format="pdf">PDF</button>
+            <button class="annot-chip" data-format="epub">EPUB</button>
+            <button class="annot-chip" data-format="txt">纯文本</button>
+          </div>
+        </div>
+        <div class="doc-field" id="exportScopeRow">
+          <span class="doc-field-label">范围</span>
+          <div class="doc-chips" id="exportScope">
+            <button class="annot-chip" data-scope="chapter">当前章节</button>
+            <button class="annot-chip active" data-scope="article">全部章节</button>
+          </div>
+        </div>
+        <div class="doc-field hidden" id="exportExtrasRow">
+          <span class="doc-field-label">附加</span>
+          <div class="doc-checks">
+            <label class="doc-check"><input type="checkbox" id="exportAnnotations"> 批注</label>
+            <label class="doc-check"><input type="checkbox" id="exportOutline"> 大纲与设定</label>
+          </div>
+        </div>
+        <div class="doc-field hidden" id="exportLayoutRow">
+          <span class="doc-field-label">排版</span>
+          <div class="doc-checks">
+            <label class="doc-check"><input type="checkbox" id="exportIncludeTitle" checked> 保留标题</label>
+            <label class="doc-check"><input type="checkbox" id="exportChapterTitles" checked> 章节标题</label>
+            <label class="doc-check"><input type="checkbox" id="exportChapterBreak" checked> 章节分页</label>
+            <label class="doc-check"><input type="checkbox" id="exportPageNumbers" checked> 页码</label>
+            <label class="doc-check"><input type="checkbox" id="exportCover"> 封面</label>
+            <label class="doc-check"><input type="checkbox" id="exportToc"> 目录</label>
+          </div>
+        </div>
+        <details class="doc-more hidden" id="exportMore">
+          <summary>附加设定</summary>
+          <div class="doc-more-body">
+            <select id="exportPaper" class="tool-select" title="纸张">
+              <option value="A4">A4</option>
+              <option value="A5">A5</option>
+              <option value="Letter">Letter</option>
+            </select>
+            <select id="exportMargin" class="tool-select" title="页边距">
+              <option value="15">页边距 15mm</option>
+              <option value="20">页边距 20mm</option>
+              <option value="25" selected>页边距 25mm</option>
+              <option value="30">页边距 30mm</option>
+            </select>
+            <select id="exportFontSize" class="tool-select" title="字号">
+              <option value="10">字号 10pt</option>
+              <option value="12" selected>字号 12pt</option>
+              <option value="14">字号 14pt</option>
+              <option value="16">字号 16pt</option>
+            </select>
+            <select id="exportLineSpacing" class="tool-select" title="行距">
+              <option value="1.2">行距 1.2</option>
+              <option value="1.5" selected>行距 1.5</option>
+              <option value="2">行距 2.0</option>
+            </select>
+            <input type="text" id="exportHeaderTitle" placeholder="页眉文字（可选）" maxlength="80">
+            <input type="text" id="exportAuthor" placeholder="作者（可选）" maxlength="80">
+          </div>
+        </details>
+        <p class="doc-notes" id="exportNotes"></p>
+      </div>
+      <div class="doc-modal-actions">
+        <button class="btn btn-outline" id="btnExportCancel">取消</button>
+        <button class="btn btn-primary" id="btnExportConfirm">导出</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 合集编辑弹窗（新建 / 编辑） -->
+  <div class="modal-overlay hidden" id="collectionModal">
+    <div class="modal-box doc-modal">
+      <div class="version-head">
+        <h3 id="collectionModalTitle">新建合集</h3>
+        <button class="modal-x" id="btnCollectionModalX" aria-label="关闭">×</button>
+      </div>
+      <div class="doc-modal-body">
+        <input type="text" class="doc-title-input" id="collectionName" placeholder="合集名称" maxlength="255">
+        <div class="doc-field">
+          <span class="doc-field-label">简介</span>
+          <textarea id="collectionDesc" rows="3" placeholder="合集简介（可选）"></textarea>
+        </div>
+        <div class="doc-field">
+          <span class="doc-field-label">封面</span>
+          <div class="cover-picker">
+            <div class="cover-preview" id="collectionCoverPreview"></div>
+            <div class="cover-picker-side">
+              <input type="text" id="collectionCover" placeholder="粘贴图片链接，或点下面的「上传图片」">
+              <div class="cover-picker-actions">
+                <button type="button" class="btn btn-sm btn-outline" id="btnCollectionCoverPick">上传图片</button>
+                <button type="button" class="btn btn-sm btn-outline" id="btnCollectionCoverClear">移除封面</button>
+              </div>
+              <p class="cover-picker-hint">支持 png / jpg / webp / gif，单张不超过 2MB。</p>
+              <input type="file" id="collectionCoverFile" accept="image/png,image/jpeg,image/webp,image/gif" class="sr-file">
+            </div>
+          </div>
+        </div>
+        <p class="doc-notes" id="collectionModalNotes"></p>
+      </div>
+      <div class="doc-modal-actions">
+        <button class="btn btn-outline" id="btnCollectionModalCancel">取消</button>
+        <button class="btn btn-primary" id="btnCollectionModalSave">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 添加文章到合集弹窗 -->
+  <div class="modal-overlay hidden" id="collectionAddModal">
+    <div class="modal-box doc-modal">
+      <div class="version-head">
+        <h3 id="collectionAddTitle">添加文章</h3>
+        <button class="modal-x" id="btnCollectionAddX" aria-label="关闭">×</button>
+      </div>
+      <div class="doc-modal-body">
+        <p class="doc-modal-hint">勾选要放进合集的文章，已在其他合集的文章会被移动（一篇文章同一时间只属于一个合集）。</p>
+        <input type="text" class="doc-title-input" id="collectionAddSearch" placeholder="搜索文章...">
+        <div class="ca-list" id="collectionAddList"></div>
+        <p class="empty-hint hidden" id="collectionAddEmpty">没有可添加的文章。</p>
+      </div>
+      <div class="doc-modal-actions">
+        <button class="btn btn-outline" id="btnCollectionAddCancel">取消</button>
+        <button class="btn btn-primary" id="btnCollectionAddConfirm" disabled>添加所选</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 合集导出弹窗 -->
+  <div class="modal-overlay hidden" id="collectionExportModal">
+    <div class="modal-box doc-modal">
+      <div class="version-head">
+        <h3>导出合集</h3>
+        <button class="modal-x" id="btnCollectionExportX" aria-label="关闭">×</button>
+      </div>
+      <div class="doc-modal-body">
+        <div class="doc-field">
+          <span class="doc-field-label">格式</span>
+          <div class="doc-chips" id="cdExportFormat">
+            <button class="annot-chip active" data-format="docx">Word</button>
+            <button class="annot-chip" data-format="pdf">PDF</button>
+            <button class="annot-chip" data-format="epub">EPUB</button>
+          </div>
+        </div>
+        <div class="doc-field">
+          <span class="doc-field-label">排版</span>
+          <div class="doc-checks">
+            <label class="doc-check"><input type="checkbox" id="cdExportTitle" checked> 保留标题</label>
+            <label class="doc-check"><input type="checkbox" id="cdExportArticleTitles" checked> 文章标题</label>
+            <label class="doc-check"><input type="checkbox" id="cdExportBreak" checked> 每篇另起一页</label>
+            <label class="doc-check"><input type="checkbox" id="cdExportCover"> 合集封面</label>
+            <label class="doc-check"><input type="checkbox" id="cdExportDesc"> 合集简介</label>
+            <label class="doc-check"><input type="checkbox" id="cdExportToc"> 目录</label>
+            <label class="doc-check"><input type="checkbox" id="cdExportPageNumbers" checked> 页码</label>
+            <label class="doc-check"><input type="checkbox" id="cdExportAnnotations"> 批注</label>
+          </div>
+        </div>
+        <p class="doc-notes" id="cdExportNotes">按合集当前顺序合并导出。</p>
+      </div>
+      <div class="doc-modal-actions">
+        <button class="btn btn-outline" id="btnCollectionExportCancel">取消</button>
+        <button class="btn btn-primary" id="btnCollectionExportConfirm">导出</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="cloud.js?v=20261108b"></script>
+  <script src="script.js?v=20261108c"></script>
+  <script src="collections.js?v=20261106a"></script>
+  <script src="storyworkshop.js?v=20261018l"></script>
 </body>
 
 </html>

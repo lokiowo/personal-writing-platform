@@ -6,9 +6,28 @@
 // ==============================
 //  数据与状态
 // ==============================
-var swData = loadData('pw_story_data', { projects: [] });
+function swNormalizeStoryData(data) {
+  if (!data || !Array.isArray(data.projects)) return { projects: [] };
+  var collections = [
+    'inspirations', 'mindmapNodes', 'outlineNodes', 'plotCards',
+    'characters', 'relations', 'timelineEvents'
+  ];
+  data.projects.forEach(function(project) {
+    if (!project || typeof project !== 'object' || Array.isArray(project)) return;
+    for (var i = 0; i < collections.length; i++) {
+      if (!Array.isArray(project[collections[i]])) project[collections[i]] = [];
+    }
+    if (typeof project.name !== 'string') project.name = '未命名作品';
+    if (typeof project.status !== 'string') project.status = '构思中';
+    if (typeof project.description !== 'string') project.description = '';
+  });
+  return data;
+}
+
+var swData = swNormalizeStoryData(loadData('pw_story_data', { projects: [] }));
 var swLayout = loadData('pw_story_layout', {});
 var swCurrentProjectId = null;
+var swDraggedProjectId = null;
 var swCurrentTab = 'inspiration';
 
 // Mind map state
@@ -37,10 +56,12 @@ var tlSelectedId = null;
 // ==============================
 function swSaveData() {
   saveData('pw_story_data', swData);
+  if (typeof scheduleStatePush === 'function') scheduleStatePush();
 }
 
 function swSaveLayout() {
   saveData('pw_story_layout', swLayout);
+  if (typeof scheduleStatePush === 'function') scheduleStatePush();
 }
 
 function swGetProject() {
@@ -61,7 +82,7 @@ function swCreateProject(name, description) {
   var now = new Date().toISOString();
   var project = {
     id: uid(),
-    name: name || '未命名作品',
+    name: (name || '').trim() || '未命名作品',
     description: description || '',
     status: '构思中',
     createdAt: now,
@@ -85,7 +106,7 @@ function swEditProject(id, updates) {
     if (swData.projects[i].id === id) { proj = swData.projects[i]; break; }
   }
   if (!proj) return;
-  if (updates.name !== undefined) proj.name = updates.name;
+  if (updates.name !== undefined) proj.name = updates.name.trim() || '未命名作品';
   if (updates.description !== undefined) proj.description = updates.description;
   if (updates.status !== undefined) proj.status = updates.status;
   proj.updatedAt = new Date().toISOString();
@@ -124,6 +145,75 @@ function swRenderProjectSelect() {
     if (p.id === swCurrentProjectId) opt.selected = true;
     sel.appendChild(opt);
   }
+  var arrangeButton = document.getElementById('swBtnArrangeProjects');
+  if (arrangeButton) {
+    arrangeButton.disabled = swData.projects.length < 2;
+    if (arrangeButton.disabled) {
+      arrangeButton.textContent = '调整顺序';
+      arrangeButton.setAttribute('aria-expanded', 'false');
+      var orderPanel = document.getElementById('swProjectOrderPanel');
+      if (orderPanel) orderPanel.classList.add('hidden');
+    }
+  }
+  swRenderProjectOrderList();
+}
+
+function swRenderProjectOrderList() {
+  var list = document.getElementById('swProjectOrderList');
+  if (!list) return;
+  list.textContent = '';
+  for (var i = 0; i < swData.projects.length; i++) {
+    var project = swData.projects[i];
+    var item = document.createElement('li');
+    item.className = 'sw-project-order-item';
+    item.draggable = true;
+    item.dataset.projectId = project.id;
+
+    var handle = document.createElement('span');
+    handle.className = 'sw-project-order-handle';
+    handle.textContent = '⠿';
+    handle.setAttribute('aria-hidden', 'true');
+    item.appendChild(handle);
+
+    var name = document.createElement('span');
+    name.className = 'sw-project-order-name';
+    name.textContent = (project.name || '未命名作品') + ' · ' + (project.status || '未设置状态');
+    if (project.id === swCurrentProjectId) name.textContent += '（当前）';
+    item.appendChild(name);
+
+    var moveUp = document.createElement('button');
+    moveUp.type = 'button';
+    moveUp.className = 'btn btn-sm btn-outline';
+    moveUp.dataset.projectMove = 'up';
+    moveUp.disabled = i === 0;
+    moveUp.setAttribute('aria-label', '上移 ' + (project.name || '未命名作品'));
+    moveUp.textContent = '上移';
+    item.appendChild(moveUp);
+
+    var moveDown = document.createElement('button');
+    moveDown.type = 'button';
+    moveDown.className = 'btn btn-sm btn-outline';
+    moveDown.dataset.projectMove = 'down';
+    moveDown.disabled = i === swData.projects.length - 1;
+    moveDown.setAttribute('aria-label', '下移 ' + (project.name || '未命名作品'));
+    moveDown.textContent = '下移';
+    item.appendChild(moveDown);
+
+    list.appendChild(item);
+  }
+}
+
+function swMoveProject(id, targetIndex) {
+  var fromIndex = -1;
+  for (var i = 0; i < swData.projects.length; i++) {
+    if (swData.projects[i].id === id) { fromIndex = i; break; }
+  }
+  if (fromIndex < 0 || targetIndex < 0 || targetIndex >= swData.projects.length || fromIndex === targetIndex) return false;
+  var moved = swData.projects.splice(fromIndex, 1)[0];
+  swData.projects.splice(targetIndex, 0, moved);
+  swSaveData();
+  swRenderProjectSelect();
+  return true;
 }
 
 function swOnProjectSelect() {
@@ -2238,7 +2328,9 @@ function setupAllEventListeners() {
   if (btnNewProj) btnNewProj.addEventListener('click', function() {
     var name = prompt('作品名称：', '新作品');
     if (!name) return;
-    var proj = swCreateProject(name.trim(), '');
+    name = name.trim();
+    if (!name) { showToast('作品名称不能为空'); return; }
+    var proj = swCreateProject(name, '');
     swCurrentProjectId = proj.id;
     swRenderProjectSelect();
     var sel = document.getElementById('swProjectSelect');
@@ -2253,11 +2345,18 @@ function setupAllEventListeners() {
     if (!proj) return;
     var name = prompt('作品名称：', proj.name);
     if (name === null) return;
+    name = name.trim();
+    if (!name) { showToast('作品名称不能为空'); return; }
     var status = prompt('作品状态 (构思中/写作中/已完成)：', proj.status);
     if (status === null) return;
+    status = status.trim();
+    if (['构思中', '写作中', '已完成'].indexOf(status) === -1) {
+      showToast('作品状态只能是：构思中、写作中或已完成');
+      return;
+    }
     var desc = prompt('作品描述（可选）：', proj.description || '');
     if (desc === null) return;
-    swEditProject(proj.id, { name: name.trim(), status: status, description: desc });
+    swEditProject(proj.id, { name: name, status: status, description: desc });
     swRenderProjectSelect();
     swOnViewEnter();
     showToast('作品信息已更新');
@@ -2272,7 +2371,9 @@ function setupAllEventListeners() {
   if (btnCreateFirst) btnCreateFirst.addEventListener('click', function() {
     var name = prompt('作品名称：', '我的第一部作品');
     if (!name) return;
-    var proj = swCreateProject(name.trim(), '');
+    name = name.trim();
+    if (!name) { showToast('作品名称不能为空'); return; }
+    var proj = swCreateProject(name, '');
     swCurrentProjectId = proj.id;
     swRenderProjectSelect();
     var sel = document.getElementById('swProjectSelect');
@@ -2280,6 +2381,76 @@ function setupAllEventListeners() {
     swOnViewEnter();
     showToast('欢迎来到故事工坊！');
   });
+
+  var btnArrangeProjects = document.getElementById('swBtnArrangeProjects');
+  var projectOrderPanel = document.getElementById('swProjectOrderPanel');
+  if (btnArrangeProjects && projectOrderPanel) {
+    btnArrangeProjects.addEventListener('click', function() {
+      var opening = projectOrderPanel.classList.contains('hidden');
+      projectOrderPanel.classList.toggle('hidden', !opening);
+      btnArrangeProjects.textContent = opening ? '完成排序' : '调整顺序';
+      btnArrangeProjects.setAttribute('aria-expanded', opening ? 'true' : 'false');
+    });
+  }
+
+  var projectOrderList = document.getElementById('swProjectOrderList');
+  if (projectOrderList) {
+    projectOrderList.addEventListener('click', function(e) {
+      var button = e.target.closest('[data-project-move]');
+      if (!button) return;
+      var item = button.closest('[data-project-id]');
+      if (!item) return;
+      var fromIndex = -1;
+      for (var i = 0; i < swData.projects.length; i++) {
+        if (swData.projects[i].id === item.dataset.projectId) { fromIndex = i; break; }
+      }
+      if (fromIndex < 0) return;
+      if (swMoveProject(item.dataset.projectId, fromIndex + (button.dataset.projectMove === 'up' ? -1 : 1))) {
+        showToast('作品顺序已保存');
+      }
+    });
+
+    projectOrderList.addEventListener('dragstart', function(e) {
+      var item = e.target.closest('[data-project-id]');
+      if (!item) return;
+      swDraggedProjectId = item.dataset.projectId;
+      item.classList.add('is-dragging');
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', swDraggedProjectId);
+      }
+    });
+
+    projectOrderList.addEventListener('dragover', function(e) {
+      var item = e.target.closest('[data-project-id]');
+      if (!item || !swDraggedProjectId) return;
+      e.preventDefault();
+      projectOrderList.querySelectorAll('.is-drop-target').forEach(function(node) {
+        node.classList.remove('is-drop-target');
+      });
+      item.classList.add('is-drop-target');
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+    });
+
+    projectOrderList.addEventListener('drop', function(e) {
+      var item = e.target.closest('[data-project-id]');
+      if (!item || !swDraggedProjectId) return;
+      e.preventDefault();
+      var targetIndex = -1;
+      for (var i = 0; i < swData.projects.length; i++) {
+        if (swData.projects[i].id === item.dataset.projectId) { targetIndex = i; break; }
+      }
+      if (swMoveProject(swDraggedProjectId, targetIndex)) showToast('作品顺序已保存');
+      swDraggedProjectId = null;
+    });
+
+    projectOrderList.addEventListener('dragend', function() {
+      swDraggedProjectId = null;
+      projectOrderList.querySelectorAll('.is-dragging, .is-drop-target').forEach(function(item) {
+        item.classList.remove('is-dragging', 'is-drop-target');
+      });
+    });
+  }
 
   var btnExportStory = document.getElementById('swBtnExportStory');
   if (btnExportStory) btnExportStory.addEventListener('click', swExportProject);
