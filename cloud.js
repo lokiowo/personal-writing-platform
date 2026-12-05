@@ -4,7 +4,8 @@
 // 通过设置 Cloud.onAuthChange 回调，让主脚本在登录态变化时响应
 // ============================================================
 (function () {
-  var API = '/api';
+  // GitHub Pages 部署时由 index.html 注入 PW_API_BASE，指向本机隧道后端
+  var API = (window.PW_API_BASE ? String(window.PW_API_BASE).replace(/\/+$/, '') : '') + '/api';
   // 通过 file:// 直接打开时没有后端，进入离线模式，避免向 file:///api 发起无效请求
   var offline = (window.location.protocol === 'file:');
 
@@ -14,6 +15,7 @@
       return Promise.resolve({ ok: false, status: 0, data: null, offline: true });
     }
     var opts = options || {};
+    opts.credentials = 'include'; // 跨域访问隧道后端时也要带上会话 Cookie
     var headers = opts.headers || {};
     if (opts.body) {
       headers['Content-Type'] = 'application/json';
@@ -36,7 +38,7 @@
     if (offline) {
       return Promise.resolve({ ok: false, status: 0, data: null, offline: true });
     }
-    return fetch(API + path, { method: 'POST', body: formData })
+    return fetch(API + path, { method: 'POST', body: formData, credentials: 'include' })
       .then(function (res) {
         return res.json().catch(function () { return null; }).then(function (data) {
           return { ok: res.ok, status: res.status, data: data };
@@ -65,7 +67,7 @@
       .filter(function (k) { return params[k] !== '' && params[k] !== undefined && params[k] !== null; })
       .map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]); })
       .join('&');
-    return fetch(url + (qs ? '?' + qs : ''), { credentials: 'same-origin' })
+    return fetch(url + (qs ? '?' + qs : ''), { credentials: 'include' })
       .then(function (res) {
         if (!res.ok) {
           return res.json().catch(function () { return null; }).then(function (data) {

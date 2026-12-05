@@ -1081,7 +1081,13 @@
     </div>
   </div>
 
-  <script src="cloud.js?v=20261108b"></script>
+  <script>
+    // GitHub Pages 版本：API 指向本机公网隧道（与数据库无关，只影响前端请求地址）
+    if (/(^|\.)github\.io$/i.test(location.hostname)) {
+      window.PW_API_BASE = 'https://lokiwrittingowo.dpdns.org';
+    }
+  </script>
+  <script src="cloud.js?v=20261205a"></script>
   <script src="script.js?v=20261108c"></script>
   <script src="collections.js?v=20261106a"></script>
   <script src="storyworkshop.js?v=20261018l"></script>
