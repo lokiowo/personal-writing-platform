@@ -5,6 +5,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>个人写作编辑器</title>
+  <script>
+    // GitHub Pages 属于第三方站点，浏览器会拦截跨站登录 Cookie；
+    // 这里直接跳转到同源的 ngrok 固定域名，保证登录与同步正常。
+    (function () {
+      if (!/(^|\.)github\.io$/i.test(location.hostname)) return;
+      var rest = location.pathname.replace(/^\/personal-writing-platform/i, '');
+      location.replace('https://plaster-excess-celery.ngrok-free.dev' + (rest || '/') + location.search + location.hash);
+    })();
+  </script>
   <link rel="stylesheet" href="style.css?v=20261018o">
 </head>
 
